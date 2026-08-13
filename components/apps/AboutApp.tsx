@@ -3,11 +3,23 @@
 import React from "react";
 import { resumeData } from "@/content/resume";
 import { MapPin, Mail, Github, Linkedin, Sparkles, CheckCircle2, Terminal } from "lucide-react";
-import { useWindowManager } from "@/store/useWindowManager";
+import { AppId, useWindowManager } from "@/store/useWindowManager";
 
-export function AboutApp() {
+interface AboutAppProps {
+  onOpenApp?: (id: AppId) => void;
+}
+
+export function AboutApp({ onOpenApp }: AboutAppProps) {
   const p = resumeData.personalInfo;
   const { openWindow } = useWindowManager();
+
+  const handleOpenTerminal = () => {
+    if (onOpenApp) {
+      onOpenApp("terminal");
+    } else {
+      openWindow("terminal");
+    }
+  };
 
   return (
     <div className="space-y-6 select-text">
@@ -42,7 +54,7 @@ export function AboutApp() {
 
         <div className="flex items-center space-x-2 flex-shrink-0">
           <button
-            onClick={() => openWindow("terminal")}
+            onClick={handleOpenTerminal}
             className="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-cyan-500 text-slate-950 font-semibold text-xs hover:bg-cyan-400 shadow-glow transition-all"
           >
             <Terminal className="w-4 h-4" />
