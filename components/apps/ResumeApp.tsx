@@ -55,9 +55,9 @@ export function ResumeApp() {
           </h2>
           <div className="space-y-1.5 text-xs text-slate-300">
             {resumeData.skills.map((s, idx) => (
-              <div key={idx} className="flex">
-                <span className="font-bold w-40 text-slate-400 flex-shrink-0">{s.category}:</span>
-                <span>{s.items.join(", ")}</span>
+              <div key={idx} className="flex flex-col sm:flex-row sm:items-baseline">
+                <span className="font-bold sm:w-40 text-slate-400 flex-shrink-0">{s.category}:</span>
+                <span className="break-words">{s.items.join(", ")}</span>
               </div>
             ))}
           </div>
@@ -70,7 +70,7 @@ export function ResumeApp() {
           </h2>
           {resumeData.experience.map((exp, idx) => (
             <div key={idx} className="space-y-1.5">
-              <div className="flex justify-between items-baseline text-xs">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline text-xs gap-1">
                 <span className="font-bold text-slate-100">
                   {exp.role} — {exp.company}, {exp.location}
                 </span>
@@ -94,9 +94,11 @@ export function ResumeApp() {
           </h2>
           {resumeData.projects.map((proj, idx) => (
             <div key={idx} className="space-y-1.5">
-              <div className="flex justify-between items-baseline text-xs">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-baseline text-xs gap-1">
                 <span className="font-bold text-slate-100">{proj.title}</span>
-                <span className="font-mono text-cyan-400">{proj.link}</span>
+                <a href={proj.link} target="_blank" rel="noopener noreferrer" className="font-mono text-cyan-400 break-all hover:underline">
+                  {proj.link}
+                </a>
               </div>
               <p className="text-[11px] font-mono text-slate-400">Stack: {proj.stack.join(", ")}</p>
               <ul className="list-disc list-inside text-xs text-slate-300 space-y-1">
