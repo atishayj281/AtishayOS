@@ -1,31 +1,10 @@
 "use client";
 
 import React from "react";
-import {
-  Monitor,
-  User,
-  Briefcase,
-  FolderGit2,
-  Cpu,
-  Terminal,
-  Trophy,
-  Mail,
-  FileText,
-  Sparkles,
-} from "lucide-react";
+import { Monitor, Sparkles } from "lucide-react";
 import { useWindowManager, AppId } from "@/store/useWindowManager";
+import { APP_REGISTRY } from "@/lib/appRegistry";
 import { cn } from "@/lib/utils";
-
-const iconMap: Record<string, React.ElementType> = {
-  User,
-  Briefcase,
-  FolderGit2,
-  Cpu,
-  Terminal,
-  Trophy,
-  Mail,
-  FileText,
-};
 
 export function Taskbar() {
   const { windows, activeAppId, focusWindow, minimizeWindow, toggleStartMenu, startMenuOpen, openWindow } =
@@ -69,7 +48,7 @@ export function Taskbar() {
           {openAppIds.map((id) => {
             const win = windows[id];
             const isFocused = activeAppId === id && !win.isMinimized;
-            const Icon = iconMap[win.iconName] || FileText;
+            const Icon = APP_REGISTRY[id].icon;
 
             return (
               <button

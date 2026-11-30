@@ -1,20 +1,9 @@
 "use client";
 
 import React from "react";
-import { User, Briefcase, FolderGit2, Cpu, Terminal, Trophy, Mail, FileText, Sparkles } from "lucide-react";
 import { useWindowManager, AppId } from "@/store/useWindowManager";
+import { APP_REGISTRY } from "@/lib/appRegistry";
 import { cn } from "@/lib/utils";
-
-const iconMap: Record<string, React.ElementType> = {
-  User,
-  Briefcase,
-  FolderGit2,
-  Cpu,
-  Terminal,
-  Trophy,
-  Mail,
-  FileText,
-};
 
 interface DesktopIconProps {
   id: AppId;
@@ -24,10 +13,11 @@ interface DesktopIconProps {
 export function DesktopIcon({ id, badge }: DesktopIconProps) {
   const { windows, openWindow, focusWindow } = useWindowManager();
   const win = windows[id];
+  const appDef = APP_REGISTRY[id];
 
-  if (!win) return null;
+  if (!win || !appDef) return null;
 
-  const Icon = iconMap[win.iconName] || FileText;
+  const Icon = appDef.icon;
 
   const handleClick = () => {
     if (!win.isOpen || win.isMinimized) {

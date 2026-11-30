@@ -19,7 +19,7 @@ export function ProjectsApp() {
           </p>
         </div>
         <span className="text-xs font-mono text-cyan-400 bg-cyan-950/60 px-2.5 py-1 rounded-full border border-cyan-800">
-          3 Major Projects
+          {resumeData.projects.length} Featured Projects
         </span>
       </div>
 

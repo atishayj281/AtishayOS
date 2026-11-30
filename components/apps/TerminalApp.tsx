@@ -11,10 +11,10 @@ interface Message {
 }
 
 const starterPrompts = [
-  "What is Atishay's LLM & RAG experience?",
-  "Tell me about Aegis Pipeline Studio",
-  "Summarize his Nagarro career & impact",
-  "What is his core tech stack?",
+  "Tell me about Atishay's AI & LLM experience",
+  "What are AEGIS and Glasswork?",
+  "Summarize his Nagarro career & promotions",
+  "What is his notice period & tech stack?",
 ];
 
 // ── Lightweight markdown renderer (no external deps) ──────────────────────────

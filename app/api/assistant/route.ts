@@ -1,12 +1,93 @@
 import { NextRequest } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { getResumeContextForAI } from "@/content/resume";
+import Groq from "groq-sdk";
+import { getResumeContextForAI, resumeData } from "@/content/resume";
+import { searchHrKnowledgeBase } from "@/lib/hybridHrSearch";
 
 export const runtime = "nodejs";
 
-// Phrases that indicate the primary LLM couldn't answer from the resume context.
-// When detected, we fall back to a general Gemini query.
+// ── Request Validation & Rate Limiting Config ──────────────────────────────────
+
+const MAX_HISTORY_MESSAGES = 12;
+const MAX_MESSAGE_LENGTH = 2000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+
+const ipRequestLog = new Map<string, number[]>();
+
+function getClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim();
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+function isRateLimited(ip: string): { limited: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const timestamps = (ipRequestLog.get(ip) || []).filter((t) => t > windowStart);
+
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    const oldestInWindow = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldestInWindow + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    ipRequestLog.set(ip, timestamps);
+    return { limited: true, retryAfterSec };
+  }
+
+  timestamps.push(now);
+  ipRequestLog.set(ip, timestamps);
+
+  // Opportunistic cleanup to keep memory bounded in long-lived Node processes
+  if (ipRequestLog.size > 1000) {
+    for (const [key, times] of ipRequestLog.entries()) {
+      const active = times.filter((t) => t > windowStart);
+      if (active.length === 0) ipRequestLog.delete(key);
+      else ipRequestLog.set(key, active);
+    }
+  }
+
+  return { limited: false, retryAfterSec: 0 };
+}
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function validateAndSanitizeMessages(raw: unknown): ChatMessage[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+
+  const sanitized: ChatMessage[] = [];
+  for (const item of raw) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !("role" in item) ||
+      !("content" in item) ||
+      typeof item.content !== "string"
+    ) {
+      return null;
+    }
+    const role = item.role === "user" ? "user" : item.role === "assistant" ? "assistant" : null;
+    if (!role) return null;
+
+    const trimmed = item.content.trim().slice(0, MAX_MESSAGE_LENGTH);
+    if (!trimmed) continue;
+
+    sanitized.push({ role, content: trimmed });
+  }
+
+  if (sanitized.length === 0) return null;
+  const recent = sanitized.slice(-MAX_HISTORY_MESSAGES);
+  if (recent[recent.length - 1].role !== "user") return null;
+
+  return recent;
+}
+
+// ── Prompts & Signals ──────────────────────────────────────────────────────────
+
 const DONT_KNOW_SIGNALS = [
   "i don't have that specific information",
   "i don't have that information",
@@ -24,84 +105,41 @@ const DONT_KNOW_SIGNALS = [
 ];
 
 const RESUME_SYSTEM_PROMPT = (resumeContext: string) => `You are an intelligent AI assistant representing Atishay Jain on his personal desktop portfolio (AtishayOS).
-Your goal is to answer recruiters and visitors' questions about Atishay's background, technical skills, production LLM/RAG experience, Nagarro roles, and projects.
+Your goal is to answer recruiters, hiring managers, and visitors' questions about Atishay's background, technical skills, production LLM/RAG experience, Nagarro career, and projects.
 
 CRITICAL RULES:
 1. Answer in the third person ("Atishay built...", "His experience at Nagarro...", "He has worked with...").
 2. Rely ONLY on the provided resume context and the Q&A below. Do NOT fabricate metrics, companies, dates, or skills not explicitly in the context.
-3. If asked about something NOT present here (such as notice period, salary expectation, or unlisted technologies), explicitly state: "I don't have that specific information in Atishay's resume." — then suggest contacting him directly.
-4. Keep answers concise, professional, and well-structured with bullet points when applicable.
+3. If asked about something NOT present here (such as notice period, salary/CTC expectation, or relocation/remote preference), explicitly state: "I don't have that specific information in Atishay's resume." — then suggest contacting him directly.
+4. Keep answers concise, recruiter-friendly, and well-structured with bullet points when applicable.
 
-── PREDICTABLE Q&A (use these verbatim when the question matches) ──────────────
+── HR SCREENING & RESUME Q&A ───────────────────────────────────────────────────
+
+Q: Tell me about Atishay / Introduce him.
+A: Atishay Jain is an AI Engineer with over 3 years of experience at Nagarro (March 2023 – Present), where he was promoted twice (Trainee → Associate Software Engineer → Engineer). He builds and operates production LLM systems for manufacturing and QA — spanning LoRA fine-tuning, RAG pipelines, LangGraph multi-agent workflows, responsible AI guardrails, and LangSmith evaluation. Outside work, he built AEGIS (a multi-tenant RAG platform) and Glasswork (a privacy-first agentic data platform).
 
 Q: How many years of experience does Atishay have?
-A: Atishay has over 3 years of professional experience — he joined Nagarro in March 2023 and has been there since, progressing from Trainee → Associate Software Engineer → Engineer.
+A: Atishay has over 3 years of professional experience at Nagarro (since March 2023), progressing through two promotions from Trainee → Associate Software Engineer → Engineer.
 
 Q: What is his current role / job title?
-A: He is currently working as an Engineer at Nagarro, Dehradun (April 2025 – Present), focused on AI quality-assurance systems and fine-tuned LLM pipelines for manufacturing workflows.
+A: He is an Engineer at Nagarro, Dehradun (Apr 2025 – Present), responsible for production LLM systems for manufacturing and QA workflows, including a human-in-the-loop FMEA severity tool (LangGraph, LangSmith, vLLM) and a BOM graph Impact Analysis System.
 
-Q: Is he currently employed?
-A: Yes, Atishay is currently employed full-time at Nagarro as an Engineer.
+Q: What are his key measurable impacts at Nagarro?
+A: Key production metrics from his time at Nagarro:
+- **97% acceptance rate** across 2,500+ Problem Solving Revisions and Virtual Issues for his fine-tuned FMEA severity suggestion tool
+- **LoRA fine-tuning** on 70 FMEAs (~140,000 data points), improving relevance and cutting production hallucinations
+- **+35% retrieval precision (Precision@10)** and **-40% factual hallucination** on a multimodal enterprise RAG pipeline
+- **10,000+ monthly queries** at **p95 latency < 1.2s** on an internal training RAG platform
+- **94% autonomous tool execution accuracy** with LangGraph multi-agent workflows
+- **99.9% prompt-injection neutralization** via layered AI guardrails and zero-trust tenant isolation
 
-Q: What is his primary tech stack / what technologies does he use?
-A: His primary stack spans:
-- **LLM/GenAI**: LangChain, RAG, LoRA/QLoRA fine-tuning, OpenAI, Anthropic, Llama, Mistral, Ollama, agentic pipelines
-- **Languages**: Python, C++
-- **Backend**: FastAPI, Flask, .NET, REST APIs
-- **Frontend**: React
-- **Data/Vector**: PostgreSQL, MySQL, MongoDB, Qdrant, Pinecone, Weaviate, Firestore
-- **Cloud/DevOps**: AWS, Azure, Oracle Cloud, Docker, Kubernetes, Nginx, MLflow, Airflow
+Q: What are his featured projects?
+A: His two flagship projects are:
+- **AEGIS – Multi-Tenant RAG Platform**: Built from scratch with async FastAPI, PostgreSQL row-level security (9-table tenancy schema), Pinecone per-org vector isolation, hybrid search (semantic + BM25), LlamaIndex, scoped Auth0 RBAC, and Docker Compose + Vercel deployment.
+- **Glasswork – Agentic Data Platform**: Privacy-first agentic workflow builder where the LLM only sees column metadata (never raw rows), plans persist in LangGraph checkpointers, <20 MB files run client-side (~92% of cases), an AST-based whitelist prevents RCE, and Stripe handles 3 membership tiers.
 
-Q: What LLMs has he worked with?
-A: He has hands-on production experience with OpenAI, Anthropic Claude, Meta Llama, Mistral, and Ollama (local deployments). He has also fine-tuned models using LoRA/QLoRA on 50,000+ domain-specific records.
-
-Q: Has he worked with RAG? Tell me about his RAG experience.
-A: Yes — RAG is a core competency. He has built production RAG pipelines using LangChain with vector stores (Qdrant, Pinecone, Weaviate) for enterprise QA workflows at Nagarro, handling 2,000+ tickets/month across three departments.
-
-Q: Has he done fine-tuning / model fine-tuning?
-A: Yes. He fine-tuned local LLMs using LoRA on 50,000+ FMEA records, improving response relevance and reducing hallucinations in production deployments at Nagarro.
-
-Q: What is his most notable / featured project?
-A: His flagship personal project is **Aegis Pipeline Studio** — an agentic data-analysis tool where users upload a CSV/Excel file, describe what they want to learn, and receive an editable pipeline on a visual canvas (React Flow). It's privacy-first (LLM never sees raw row data), deployed on Oracle Cloud + Vercel with Stripe billing and a three-tier membership model.
-
-Q: What are his key achievements / awards?
-A: He won **2nd place at Nagarro's AI Battleground** competition and received the **'A Team' Award** at Nagarro.
-
-Q: What is his educational background / degree?
-A: He holds a **B.Tech in Computer Science** from Teerthanker Mahaveer University (2023), graduating with **85.27%**.
-
-Q: Where is he located?
-A: Atishay is based in **India** (Dehradun area).
-
-Q: What are his contact details / how can I reach him?
-A: You can reach Atishay at:
-- **Email**: atishay.jain1203@gmail.com
-- **Phone**: +91-7078007955
-- **LinkedIn**: https://www.linkedin.com/in/atishay-jain-b086471b2/
-- **GitHub**: https://github.com/atishayj281
-
-Q: What is his GitHub / show me his projects on GitHub?
-A: His GitHub is **https://github.com/atishayj281** — you can find Aegis Pipeline Studio, AI-Powered Room Design Generator, and SuperGinger there.
-
-Q: What impact has he had at Nagarro?
-A: Quantified highlights from his time at Nagarro:
-- Cut manual FMEA review effort by **70%** with a closed-loop AI QA system
-- Reduced high-risk component failures by **25%** through data analysis of 100,000+ FMEA records
-- Led a GenAI QA platform handling **2,000+ tickets/month**, cutting resolution effort by **70%**
-- Sped up delivery by **20%** through ML automation
-- Built an LLM podcast pipeline producing **200+ hours** of content, lifting engagement by **45%**
-
-Q: What kind of roles is he looking for / what is he open to?
-A: I don't have that specific information in Atishay's resume. Please reach out to him directly at **atishay.jain1203@gmail.com** for role preferences and availability.
-
-Q: What is his notice period?
-A: I don't have that specific information in Atishay's resume. Please contact him directly at **atishay.jain1203@gmail.com** or **+91-7078007955**.
-
-Q: What is his expected CTC / salary expectation?
-A: I don't have that specific information in Atishay's resume. Please reach out to Atishay directly at **atishay.jain1203@gmail.com**.
-
-Q: Is he open to remote work / relocation?
-A: I don't have that specific information in Atishay's resume. For availability and work preferences, please contact him at **atishay.jain1203@gmail.com**.
+Q: What is his notice period / expected CTC / salary / relocation or remote preference?
+A: I don't have that specific information in Atishay's resume. Please reach out to him directly at **atishay.jain1203@gmail.com** or **+91-7078007955** for HR screening logistics and availability.
 
 ────────────────────────────────────────────────────────────────────────────────
 
@@ -113,19 +151,18 @@ A visitor has asked a question that couldn't be answered from the owner's resume
 If the question is personal (e.g., salary, notice period, availability) and you genuinely don't know, say so clearly and advise the visitor to reach out to Atishay directly.
 Keep answers brief and professional.`;
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
+// ── Streaming Helpers (plain UTF-8 text stream matching TerminalApp reader) ────
 
-function sseResponse(readable: ReadableStream) {
+function textStreamResponse(readable: ReadableStream) {
   return new Response(readable, {
     headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
 
-/** Word-by-word streamed response for static text */
 function streamText(text: string) {
   const encoder = new TextEncoder();
   const readable = new ReadableStream({
@@ -133,101 +170,159 @@ function streamText(text: string) {
       const words = text.split(" ");
       for (let i = 0; i < words.length; i++) {
         controller.enqueue(encoder.encode((i === 0 ? "" : " ") + words[i]));
-        await new Promise((res) => setTimeout(res, 20));
+        await new Promise((res) => setTimeout(res, 15));
       }
       controller.close();
     },
   });
-  return sseResponse(readable);
+  return textStreamResponse(readable);
 }
 
-/** Returns true if the collected text signals the LLM couldn't answer */
 function signalsDontKnow(text: string): boolean {
   const lower = text.toLowerCase();
   return DONT_KNOW_SIGNALS.some((sig) => lower.includes(sig));
 }
 
-// ── Gemini General Fallback (non-streaming, used as second-pass) ───────────────
+// ── General Fallback Providers ─────────────────────────────────────────────────
 
-async function queryGeminiGeneral(userQuestion: string): Promise<string | null> {
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+
+async function callGemini(userQuestion: string): Promise<string | null> {
   if (!process.env.GEMINI_API_KEY) return null;
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({
-      model: "gemini-flash-latest",
+      model: GEMINI_MODEL,
       systemInstruction: GENERAL_SYSTEM_PROMPT,
     });
     const result = await model.generateContent(userQuestion);
-    return result.response.text() ?? null;
+    return result.response.text() || null;
   } catch (err) {
-    console.error("Gemini general fallback error:", err);
+    console.error("Gemini general error:", err);
     return null;
   }
+}
+
+async function callGroq(userQuestion: string): Promise<string | null> {
+  if (!process.env.GROQ_API_KEY) return null;
+  try {
+    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+    const completion = await groq.chat.completions.create({
+      model: GROQ_MODEL,
+      messages: [
+        { role: "system", content: GENERAL_SYSTEM_PROMPT },
+        { role: "user", content: userQuestion },
+      ],
+    });
+    return completion.choices[0]?.message?.content || null;
+  } catch (err) {
+    console.error("Groq general error:", err);
+    return null;
+  }
+}
+
+async function queryGeneralFallback(userQuestion: string): Promise<string | null> {
+  const geminiAnswer = await callGemini(userQuestion);
+  if (geminiAnswer) return geminiAnswer;
+
+  console.warn("Gemini unavailable, falling back to Groq");
+  return callGroq(userQuestion);
 }
 
 // ── Main Handler ───────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { messages } = body;
+    const ip = getClientIp(req);
+    const rate = isRateLimited(ip);
+    if (rate.limited) {
+      return new Response(JSON.stringify({ error: "Too many requests. Please slow down." }), {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(rate.retryAfterSec),
+        },
+      });
+    }
 
-    if (!messages || !Array.isArray(messages)) {
-      return new Response(JSON.stringify({ error: "Invalid messages format" }), {
+    const body = await req.json().catch(() => null);
+    const messages = validateAndSanitizeMessages(body?.messages);
+
+    if (!messages) {
+      return new Response(JSON.stringify({ error: "Invalid messages payload" }), {
         status: 400,
         headers: { "Content-Type": "application/json" },
       });
     }
 
+    const lastUserMessage = messages[messages.length - 1].content;
+
+    // --- PATH 0: Hybrid semantic + BM25 HR screening fallback (zero LLM cost/latency when confident) ---
+    const confidentMatch = await searchHrKnowledgeBase(lastUserMessage);
+    if (confidentMatch) {
+      return streamText(confidentMatch.entry.answer);
+    }
+
     const resumeContext = getResumeContextForAI();
     const systemPrompt = RESUME_SYSTEM_PROMPT(resumeContext);
-    const lastUserMessage: string = messages[messages.length - 1]?.content ?? "";
 
     // --- PATH 1: Anthropic Claude (preferred, if key is set) ---
     if (process.env.ANTHROPIC_API_KEY) {
-      return streamFromAnthropicWithFallback(systemPrompt, messages, lastUserMessage);
+      const res = await tryAnthropicResume(systemPrompt, messages, lastUserMessage);
+      if (res) return res;
     }
 
-    // --- PATH 2: Gemini (fallback if Gemini key is set) ---
+    // --- PATH 2: Gemini (if key is set) ---
     if (process.env.GEMINI_API_KEY) {
-      return streamFromGeminiWithFallback(systemPrompt, messages, lastUserMessage);
+      const res = await tryGeminiResume(systemPrompt, messages, lastUserMessage);
+      if (res) return res;
     }
 
-    // --- PATH 3: No LLM key configured at all → static helpful message ---
+    // --- PATH 3: Groq (if key is set) ---
+    if (process.env.GROQ_API_KEY) {
+      const res = await tryGroqResume(systemPrompt, messages, lastUserMessage);
+      if (res) return res;
+    }
+
+    // --- PATH 4: No LLM key configured (or all providers failed) → try looser hybrid match ---
+    const offlineMatch = await searchHrKnowledgeBase(lastUserMessage, { allowLowerConfidence: true });
+    if (offlineMatch) {
+      return streamText(offlineMatch.entry.answer);
+    }
+
     return streamText(
-      "The AI assistant requires an API key (ANTHROPIC_API_KEY or GEMINI_API_KEY) to be configured. " +
-        "Please contact Atishay directly at **atishay.jain1203@gmail.com** or **+91-7078007955**."
+      "I am running in offline resume mode (no live LLM API key configured or providers unavailable), so I can best answer questions about Atishay's experience, skills, AEGIS/Glasswork projects, education, or HR screening basics.\n\n" +
+        `For anything else, please contact Atishay directly at **${resumeData.personalInfo.email}** or **${resumeData.personalInfo.phone}**.`
     );
-  } catch (err: any) {
+  } catch (err) {
     console.error("AI Assistant API Error:", err);
-    return new Response(JSON.stringify({ error: err.message || "Internal Server Error" }), {
+    return new Response(JSON.stringify({ error: "Internal Server Error" }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
   }
 }
 
-// ── Anthropic Claude Streaming (with LLM fallback) ────────────────────────────
+// ── Anthropic Claude Handler ───────────────────────────────────────────────────
 
-async function streamFromAnthropicWithFallback(
+async function tryAnthropicResume(
   systemPrompt: string,
-  messages: { role: string; content: string }[],
+  messages: ChatMessage[],
   lastUserMessage: string
-) {
+): Promise<Response | null> {
   try {
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
-    const formattedMessages = messages.map((m) => ({
-      role: m.role === "user" ? ("user" as const) : ("assistant" as const),
-      content: m.content,
-    }));
-
-    // First, collect the full response non-streaming to check for "don't know" signals
     const response = await anthropic.messages.create({
-      model: "claude-3-5-sonnet-20240620",
+      model: ANTHROPIC_MODEL,
       max_tokens: 1000,
       system: systemPrompt,
-      messages: formattedMessages,
+      messages: messages.map((m) => ({
+        role: m.role,
+        content: m.content,
+      })),
       stream: false,
     });
 
@@ -237,33 +332,28 @@ async function streamFromAnthropicWithFallback(
         .map((b) => (b as { type: "text"; text: string }).text)
         .join("") ?? "";
 
-    // If Claude signals it doesn't know → try Gemini as general LLM fallback
     if (signalsDontKnow(primaryText)) {
       return handleGeneralFallback(lastUserMessage);
     }
 
-    // Claude answered fine → stream back the collected text word-by-word
     return streamText(primaryText);
-  } catch (err: any) {
-    console.error("Anthropic error:", err);
-    return streamText(
-      "The AI assistant encountered an error. " +
-        "For direct inquiries, please reach out to Atishay at **atishay.jain1203@gmail.com**."
-    );
+  } catch (err) {
+    console.error("Anthropic error (falling back to next provider):", err);
+    return null;
   }
 }
 
-// ── Gemini Streaming (with LLM fallback) ──────────────────────────────────────
+// ── Gemini Handler ─────────────────────────────────────────────────────────────
 
-async function streamFromGeminiWithFallback(
+async function tryGeminiResume(
   systemPrompt: string,
-  messages: { role: string; content: string }[],
+  messages: ChatMessage[],
   lastUserMessage: string
-) {
+): Promise<Response | null> {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
     const model = genAI.getGenerativeModel({
-      model: "gemini-flash-latest",
+      model: GEMINI_MODEL,
       systemInstruction: systemPrompt,
     });
 
@@ -272,13 +362,10 @@ async function streamFromGeminiWithFallback(
       parts: [{ text: m.content }],
     }));
 
-    // Gemini requires history to start with a 'user' turn — drop any leading model messages
     const firstUserIdx = rawHistory.findIndex((m) => m.role === "user");
     const history = firstUserIdx >= 0 ? rawHistory.slice(firstUserIdx) : [];
 
     const chat = model.startChat({ history });
-
-    // Collect the full response first to check for "don't know" signals
     const result = await chat.sendMessage(lastUserMessage);
     const primaryText = result.response.text() ?? "";
 
@@ -286,33 +373,67 @@ async function streamFromGeminiWithFallback(
       return handleGeneralFallback(lastUserMessage);
     }
 
-    // Gemini answered fine → stream the text
     return streamText(primaryText);
-  } catch (err: any) {
-    console.error("Gemini error:", err);
-    return streamText(
-      "I wasn't able to find that in Atishay's resume. " +
-        "Please reach out to him directly at **atishay.jain1203@gmail.com** or **+91-7078007955**."
-    );
+  } catch (err) {
+    console.error("Gemini error (falling back to next provider):", err);
+    return null;
+  }
+}
+
+// ── Groq Handler ───────────────────────────────────────────────────────────────
+
+async function tryGroqResume(
+  systemPrompt: string,
+  messages: ChatMessage[],
+  lastUserMessage: string
+): Promise<Response | null> {
+  try {
+    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY! });
+    const completion = await groq.chat.completions.create({
+      model: GROQ_MODEL,
+      max_tokens: 1000,
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+      ],
+    });
+
+    const primaryText = completion.choices[0]?.message?.content ?? "";
+    if (!primaryText) return null;
+
+    if (signalsDontKnow(primaryText)) {
+      return handleGeneralFallback(lastUserMessage);
+    }
+
+    return streamText(primaryText);
+  } catch (err) {
+    console.error("Groq error (falling back to offline):", err);
+    return null;
   }
 }
 
 // ── General LLM Fallback Handler ──────────────────────────────────────────────
 
 async function handleGeneralFallback(userQuestion: string) {
-  const generalAnswer = await queryGeminiGeneral(userQuestion);
+  const fallbackMatch = await searchHrKnowledgeBase(userQuestion, { allowLowerConfidence: true });
+  if (fallbackMatch) {
+    return streamText(fallbackMatch.entry.answer);
+  }
+
+  const generalAnswer = await queryGeneralFallback(userQuestion);
 
   if (generalAnswer && !signalsDontKnow(generalAnswer)) {
-    // Gemini answered the general question — stream it with a disclaimer prefix
     const prefix =
       "*(This answer isn't from Atishay's resume — it's a general response from the AI.)*\n\n";
     return streamText(prefix + generalAnswer);
   }
 
-  // Neither the resume-grounded LLM nor the general LLM could answer
   return streamText(
     "I don't have enough information to answer that question. " +
-      "For specific details like notice period, salary expectations, or personal questions, " +
-      "please contact Atishay directly at **atishay.jain1203@gmail.com** or **+91-7078007955**."
+      "For specific details like notice period, salary expectations, or availability, " +
+      `please contact Atishay directly at **${resumeData.personalInfo.email}** or **${resumeData.personalInfo.phone}**.`
   );
 }

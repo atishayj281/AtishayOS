@@ -2,8 +2,9 @@
 
 import React, { useState } from "react";
 import { DesktopIcon } from "./DesktopIcon";
-import { AppId, useWindowManager } from "@/store/useWindowManager";
-import { Sparkles, RefreshCw, Palette, Info } from "lucide-react";
+import { useWindowManager } from "@/store/useWindowManager";
+import { APP_REGISTRY, DESKTOP_APP_ORDER } from "@/lib/appRegistry";
+import { Sparkles, Palette, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DesktopProps {
@@ -31,17 +32,6 @@ export function Desktop({ children }: DesktopProps) {
     setContextMenu(null);
   };
 
-  const desktopApps: { id: AppId; badge?: string }[] = [
-    { id: "about" },
-    { id: "experience" },
-    { id: "projects" },
-    { id: "skills" },
-    { id: "terminal", badge: "AI" },
-    { id: "achievements" },
-    { id: "contact" },
-    { id: "resume", badge: "PDF" },
-  ];
-
   return (
     <div
       onClick={() => {
@@ -60,8 +50,8 @@ export function Desktop({ children }: DesktopProps) {
 
       {/* Desktop Grid Icons */}
       <div className="p-6 grid grid-flow-col grid-rows-4 sm:grid-rows-5 gap-4 auto-cols-max z-10 relative">
-        {desktopApps.map((app) => (
-          <DesktopIcon key={app.id} id={app.id} badge={app.badge} />
+        {DESKTOP_APP_ORDER.map((id) => (
+          <DesktopIcon key={id} id={id} badge={APP_REGISTRY[id].badge} />
         ))}
       </div>
 
