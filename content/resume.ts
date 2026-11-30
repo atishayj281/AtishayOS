@@ -7,6 +7,7 @@ export interface PersonalInfo {
   githubUsername?: string;
   linkedin: string;
   linkedinUsername?: string;
+  website?: string;
   location: string;
   summary: string;
 }
@@ -48,16 +49,17 @@ export interface EducationItem {
 export const resumeData = {
   personalInfo: {
     name: "Atishay Jain",
-    title: "GenAI / LLM Engineer",
+    title: "AI Engineer",
     email: "atishay.jain1203@gmail.com",
     phone: "+91-7078007955",
     github: "https://github.com/atishayj281",
     githubUsername: "atishayj281",
     linkedin: "https://www.linkedin.com/in/atishay-jain-b086471b2/",
     linkedinUsername: "atishay-jain",
+    website: "https://atishay-os.vercel.app",
     location: "India",
     summary:
-      "GenAI engineer with three years at Nagarro, the last two focused on building production LLM systems — RAG pipelines, finetuned models, and AI-driven automation — for manufacturing and QA workflows. Comfortable across the stack, from data pipelines and vector databases to the React front ends that sit on top of them.",
+      "AI engineer with three years at Nagarro, promoted twice, now responsible for LLM systems running in production for manufacturing and QA. My work covers machine learning model training and fine-tuning (LoRA), RAG pipelines, guardrails, and model observation and evaluation in LangSmith. I also built and run a multi-tenant RAG platform on my own infrastructure, from the Python backend and security model to Docker deployment.",
   } as PersonalInfo,
 
   skills: [
@@ -66,13 +68,37 @@ export const resumeData = {
       items: ["Python", "C++"],
     },
     {
+      category: "Machine Learning & Deep Learning",
+      items: [
+        "PyTorch",
+        "TensorFlow",
+        "scikit-learn",
+        "XGBoost",
+        "Hugging Face",
+        "BERT",
+        "Transformers",
+        "embeddings",
+        "LoRA/QLoRA fine-tuning",
+        "model evaluation",
+        "OpenCV",
+        "YOLO",
+      ],
+    },
+    {
       category: "LLM & GenAI",
       items: [
-        "LangChain",
         "RAG",
-        "LoRA/QLoRA fine-tuning",
-        "Prompt engineering",
-        "Agentic pipelines",
+        "semantic search",
+        "hybrid search (BM25)",
+        "LlamaIndex",
+        "LangChain",
+        "LangGraph",
+        "LangSmith",
+        "prompt engineering",
+        "LLM guardrails",
+        "LLM evaluation and observability",
+        "agentic pipelines",
+        "vLLM",
         "OpenAI",
         "Anthropic",
         "Llama",
@@ -81,50 +107,38 @@ export const resumeData = {
       ],
     },
     {
-      category: "ML/DL",
+      category: "Data & Backend",
       items: [
-        "PyTorch",
-        "TensorFlow",
-        "Keras",
-        "Scikit-learn",
-        "XGBoost",
-        "Hugging Face",
-        "OpenCV",
-        "YOLO",
-        "Image segmentation",
-        "BERT",
-        "Transformers",
-        "Embeddings",
+        "pandas",
+        "data pipelines",
+        "FastAPI",
+        "Flask",
+        "REST APIs",
+        "React",
+        "PostgreSQL (RLS)",
+        "MongoDB",
+        "Firestore",
+        "Qdrant",
+        "Pinecone",
+        "Weaviate",
       ],
     },
     {
-      category: "Backend & Full-Stack",
-      items: ["FastAPI", "Flask", ".NET", "REST APIs", "React"],
-    },
-    {
-      category: "Data & Vector Stores",
-      items: ["PostgreSQL", "MySQL", "MongoDB", "Firestore", "Qdrant", "Pinecone", "Weaviate"],
-    },
-    {
-      category: "Cloud & DevOps",
+      category: "MLOps, Cloud & DevOps",
       items: [
-        "AWS",
-        "Azure",
-        "Oracle Cloud",
-        "Docker",
-        "Kubernetes",
-        "Nginx",
         "MLflow",
         "Airflow",
         "CI/CD",
-        "Firebase",
-        "Supabase",
-        "Stripe",
+        "Docker",
+        "AWS (Amazon Web Services)",
+        "Azure",
+        "Oracle Cloud",
+        "Auth0",
       ],
     },
     {
-      category: "Tools & Frameworks",
-      items: ["Git", "Jupyter", "Teamcenter", "Graph Analytics", "APQP", "FMEA", "MVVM", "MVC"],
+      category: "Domain",
+      items: ["Manufacturing/QA workflows", "FMEA", "APQP"],
     },
   ] as SkillCategory[],
 
@@ -135,11 +149,10 @@ export const resumeData = {
       location: "Dehradun",
       period: "Apr 2025 – Present",
       bullets: [
-        "Built a closed-loop AI quality-assurance system for FMEA workflows, pairing fine-tuned local LLMs (Ollama) with structured pipelines; cut manual review effort by 70% and improved defect-detection accuracy.",
-        "Fine-tuned models with LoRA on 50,000+ FMEA records, improving response relevance and reducing hallucinations in production use.",
-        "Automated weekly FMEA/APQP reporting, removing manual report assembly and improving accuracy.",
-        "Analyzed 100,000+ FMEA data points, helping cut high-risk component failures by 25%.",
-        "Integrated these systems into existing enterprise tools with low-latency, API-based access, keeping confidential data within approved boundaries.",
+        "Built the user-facing side of a human-in-the-loop tool for writing master FMEA sheets using LangGraph and LangSmith. Fine-tuned local LLMs (served with vLLM) suggest severity ratings from historical structured FMEA data, and engineers confirm before import — achieving 97% acceptance across 2,500+ Problem Solving Revisions and Virtual Issues on Azure.",
+        "Built the retrieval, grounding, and indexing layer of the Impact Analysis System for Change Requests, including a graph pipeline that converts BOM line items into typed part and assembly relationships so affected components come from the graph rather than LLM inference.",
+        "Fine-tuned models with LoRA on 70 FMEAs (about 140,000 data points), improving response relevance and reducing hallucinations in production.",
+        "Replaced a slow FMEA/APQP report that had drawn 5 support tickets with a daily snapshot-based report generator; built and handed to QA in one day, deployed by the end of the sprint.",
       ],
     },
     {
@@ -148,9 +161,11 @@ export const resumeData = {
       location: "Dehradun",
       period: "Feb 2024 – Apr 2025",
       bullets: [
-        "Led a generative AI QA platform handling 2,000+ tickets a month, cutting resolution effort by 70% across three departments.",
-        "Sped up delivery by 20% through targeted ML automation.",
-        "Built an LLM-driven podcast generation pipeline producing 200+ hours of content, lifting engagement by 45% through personalization.",
+        "Architected a scalable production multimodal RAG pipeline over unstructured enterprise documents (100+ page PDFs, text, images) on Azure AI Search and Azure AI Foundry with Azure OpenAI SDK, combining dense + BM25 indexing and semantic reranking to lift retrieval precision by 35% (Precision@10) and cut factual hallucination by 40%.",
+        "Engineered the retrieval, grounding, and indexing layer of the internal training platform serving 10,000+ monthly queries at p95 latency under 1.2 seconds, giving new hires 24/7 guidance on engineering solutions and corporate policies.",
+        "Built state-driven multi-agent workflows with LangGraph and LangChain using supervisor specialist routing, ReAct reasoning, tool calling, and Human-in-the-Loop (HITL) gatekeeping to reach 94% autonomous tool execution accuracy.",
+        "Deployed responsible AI guardrails across input, retrieval, and output layers — including PII masking, RBAC context isolation, confidence thresholds, and prompt-injection defense — neutralizing 99.9% of prompt injection attempts.",
+        "Enforced zero-trust security and tenant isolation across multi-tenant vector indices and microservices with Microsoft Entra ID (OAuth 2.0 RBAC) and Azure Key Vault.",
       ],
     },
     {
@@ -159,45 +174,35 @@ export const resumeData = {
       location: "Dehradun",
       period: "Mar 2023 – Feb 2024",
       bullets: [
-        "Supported the ML lifecycle end to end: data preprocessing, model training, and deployment integration.",
-        "Built predictive models for structured datasets, reaching 88% accuracy.",
-        "Maintained 95%+ test coverage on delivered services.",
+        "Supported the machine learning lifecycle end to end: data preprocessing, model training, and deployment integration.",
+        "Placed 2nd in Nagarro's internal AI Battleground hackathon with a predictive model on structured data, reaching 88% cross-validated accuracy.",
       ],
     },
   ] as ExperienceItem[],
 
   projects: [
     {
-      title: "Aegis Pipeline Studio",
-      stack: ["FastAPI", "React", "React Flow", "pandas", "LiteLLM", "Firestore", "Stripe"],
-      link: "https://github.com/atishayj281/aegis-pipeline-studio",
+      title: "AEGIS – Multi-Tenant RAG Platform",
+      stack: ["Python", "FastAPI", "PostgreSQL", "Pinecone", "Auth0", "Redis", "Docker"],
+      link: "https://github.com/atishayj281/AEGIS",
       featured: true,
       description: [
-        "Built an agentic data-analysis tool where users upload a CSV or Excel file, describe what they want to learn from it in chat, and get back an editable pipeline on a visual canvas (React Flow) — not a black-box answer.",
-        "Designed the system privacy-first: the LLM only ever sees column names, types, and null rates, never the underlying row data.",
-        "Found and closed a remote-code-execution risk in the pipeline's expression evaluator by replacing it with a custom AST-based whitelist.",
-        "Deployed the full production stack: FastAPI backend on Oracle Cloud, React frontend on Vercel, Nginx with Let's Encrypt for TLS.",
-        "Implemented a three-tier membership model with Stripe billing and usage-based feature gating.",
+        "Built a multi-tenant RAG platform from scratch: an async FastAPI backend in Python, PostgreSQL with row-level security (RLS) across a 9-table tenancy schema, per-organization vector isolation in Pinecone, hybrid retrieval (semantic search + BM25), and LlamaIndex for unstructured data.",
+        "Added scoped RBAC and Auth0 authentication with custom org, team, and role claims so document retrieval follows tenant and role boundaries by default rather than by convention.",
+        "Moved the vector layer from Qdrant to Pinecone and gRPC to REST, fixing connection instability in containerized setups.",
+        "Containerized and deployed the backend and frontend independently (Docker Compose, Vercel); a multi-stage build cut image size.",
       ],
     },
     {
-      title: "AI-Powered Room Design Generator",
-      stack: ["Hugging Face", "ESRGAN", "Flask", "Spring Boot"],
-      link: "https://github.com/atishayj281/Design-Flair",
+      title: "Glasswork – Agentic Data Platform",
+      stack: ["Python", "FastAPI", "React", "React Flow", "pandas", "LiteLLM", "Stripe"],
+      link: "https://github.com/atishayj281/glasswork",
       featured: true,
       description: [
-        "Built a room-design generator on Hugging Face models, processing 10,000+ design requests.",
-        "Fine-tuned on 10,000+ images for a 4x quality improvement with ESRGAN, and deployed via Spring Boot and Flask to serve 500+ concurrent users.",
-      ],
-    },
-    {
-      title: "SuperGinger",
-      stack: ["Microsoft Bot Composer", "Azure AI", "Ollama Mistral", "Hugging Face", "OpenAI"],
-      link: "https://github.com/atishayj281/SuperGinger",
-      featured: true,
-      description: [
-        "Built a support bot on Microsoft Bot Composer and Azure AI Document Intelligence, processing 1,000+ documents a day.",
-        "Reached 90% response accuracy combining Ollama Mistral, Hugging Face, and OpenAI models.",
+        "Built an agent that reads a file's column names, types, and metadata, plans the workflow for the user's question, and generates an editable data pipeline. Plans persist per user session in LangGraph state and checkpointers.",
+        "Kept confidential data out of the model: the agent never sees row data. Files under 20 MB are processed on the client side (~92% of cases), and larger files run on the server in an isolated environment.",
+        "Found a remote-code-execution risk in the pipeline's expression evaluator and fixed it with a custom AST-based whitelist.",
+        "Shipped three membership tiers with Stripe billing and usage-based feature gating.",
       ],
     },
   ] as ProjectItem[],
@@ -227,11 +232,11 @@ export function getResumeContextForAI(): string {
   const p = resumeData.personalInfo;
   const e = resumeData.education;
 
-  let ctx = `NAME: ${p.name}\nTITLE: ${p.title}\nLOCATION: ${p.location}\nEMAIL: ${p.email}\nPHONE: ${p.phone}\nGITHUB: ${p.github}\nLINKEDIN: ${p.linkedin}\n\n`;
+  let ctx = `NAME: ${p.name}\nTITLE: ${p.title}\nLOCATION: ${p.location}\nEMAIL: ${p.email}\nPHONE: ${p.phone}\nGITHUB: ${p.github}\nLINKEDIN: ${p.linkedin}\nWEBSITE: ${p.website}\n\n`;
 
   ctx += `SUMMARY:\n${p.summary}\n\n`;
 
-  ctx += `EDUCATION:\n${e.degree} from ${e.institution} (${e.year}) - Grade: ${e.grade}\n\n`;
+  ctx += `EDUCATION:\n${e.degree} from ${e.institution} (${e.year}) - Aggregate: ${e.grade}\n\n`;
 
   ctx += `SKILLS:\n`;
   resumeData.skills.forEach((s) => {

@@ -3,30 +3,15 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AppId } from "@/store/useWindowManager";
+import { APP_REGISTRY, MOBILE_APP_ORDER, renderRegisteredApp } from "@/lib/appRegistry";
 import { resumeData } from "@/content/resume";
-import { AboutApp } from "../apps/AboutApp";
-import { ExperienceApp } from "../apps/ExperienceApp";
-import { ProjectsApp } from "../apps/ProjectsApp";
-import { SkillsApp } from "../apps/SkillsApp";
-import { TerminalApp } from "../apps/TerminalApp";
-import { AchievementsApp } from "../apps/AchievementsApp";
-import { ContactApp } from "../apps/ContactApp";
-import { ResumeApp } from "../apps/ResumeApp";
 import {
-  User,
-  Briefcase,
-  FolderGit2,
-  Cpu,
-  Terminal,
-  Trophy,
-  Mail,
-  FileText,
   ChevronLeft,
   Wifi,
   Battery,
   Signal,
-  Sparkles,
   Home,
+  FileText,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -42,66 +27,17 @@ interface MobileApp {
   bgColor: string;      // icon background gradient
 }
 
-const mobileApps: MobileApp[] = [
-  {
-    id: "terminal",
-    name: "Ask AI",
-    icon: Terminal,
-    badge: "AI",
-    color: "text-cyan-400",
-    bgColor: "from-cyan-600 to-cyan-400",
-  },
-  {
-    id: "about",
-    name: "About Me",
-    icon: User,
-    color: "text-violet-400",
-    bgColor: "from-violet-600 to-violet-400",
-  },
-  {
-    id: "experience",
-    name: "Experience",
-    icon: Briefcase,
-    color: "text-amber-400",
-    bgColor: "from-amber-600 to-amber-400",
-  },
-  {
-    id: "projects",
-    name: "Projects",
-    icon: FolderGit2,
-    color: "text-emerald-400",
-    bgColor: "from-emerald-600 to-emerald-400",
-  },
-  {
-    id: "skills",
-    name: "Skills",
-    icon: Cpu,
-    color: "text-sky-400",
-    bgColor: "from-sky-600 to-sky-400",
-  },
-  {
-    id: "achievements",
-    name: "Awards",
-    icon: Trophy,
-    color: "text-yellow-400",
-    bgColor: "from-yellow-600 to-yellow-400",
-  },
-  {
-    id: "contact",
-    name: "Contact",
-    icon: Mail,
-    color: "text-rose-400",
-    bgColor: "from-rose-600 to-rose-400",
-  },
-  {
-    id: "resume",
-    name: "Resume",
-    icon: FileText,
-    badge: "PDF",
-    color: "text-slate-300",
-    bgColor: "from-slate-500 to-slate-400",
-  },
-];
+const mobileApps: MobileApp[] = MOBILE_APP_ORDER.map((id) => {
+  const def = APP_REGISTRY[id];
+  return {
+    id,
+    name: def.shortName,
+    icon: def.icon,
+    badge: def.badge,
+    color: def.mobileColor,
+    bgColor: def.mobileBgColor,
+  };
+});
 
 // Dock shows 4 quick-access apps
 const dockApps: AppId[] = ["terminal", "about", "contact", "resume"];
@@ -109,17 +45,7 @@ const dockApps: AppId[] = ["terminal", "about", "contact", "resume"];
 // ── App content renderer ───────────────────────────────────────────────────────
 
 function renderAppContent(id: AppId, onOpenApp?: (id: AppId) => void) {
-  switch (id) {
-    case "about":        return <AboutApp onOpenApp={onOpenApp} />;
-    case "experience":   return <ExperienceApp />;
-    case "projects":     return <ProjectsApp />;
-    case "skills":       return <SkillsApp />;
-    case "terminal":     return <TerminalApp />;
-    case "achievements": return <AchievementsApp />;
-    case "contact":      return <ContactApp />;
-    case "resume":       return <ResumeApp />;
-    default:             return null;
-  }
+  return renderRegisteredApp(id, onOpenApp);
 }
 
 // ── Live Clock ─────────────────────────────────────────────────────────────────

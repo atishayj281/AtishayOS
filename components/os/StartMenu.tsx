@@ -4,32 +4,22 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
-  User,
-  Briefcase,
-  FolderGit2,
-  Cpu,
-  Terminal,
-  Trophy,
-  Mail,
-  FileText,
   Github,
   Linkedin,
   Sparkles,
   ExternalLink,
 } from "lucide-react";
-import { useWindowManager, AppId } from "@/store/useWindowManager";
+import { useWindowManager } from "@/store/useWindowManager";
+import { APP_REGISTRY, DESKTOP_APP_ORDER } from "@/lib/appRegistry";
 import { resumeData } from "@/content/resume";
 
-const appList: { id: AppId; name: string; desc: string; icon: React.ElementType; badge?: string }[] = [
-  { id: "about", name: "About Me", desc: "Profile summary & location", icon: User },
-  { id: "experience", name: "Experience", desc: "Nagarro career timeline", icon: Briefcase },
-  { id: "projects", name: "Projects", desc: "Aegis Pipeline, Design-Flair & SuperGinger", icon: FolderGit2 },
-  { id: "skills", name: "Skills & System Specs", desc: "Tech stack & tools breakdown", icon: Cpu },
-  { id: "terminal", name: "Ask Atishay (AI)", desc: "Interactive RAG assistant", icon: Terminal, badge: "AI" },
-  { id: "achievements", name: "Achievements", desc: "Awards & recognitions", icon: Trophy },
-  { id: "contact", name: "Contact", desc: "Email, LinkedIn, GitHub", icon: Mail },
-  { id: "resume", name: "Resume PDF", desc: "View / Download resume document", icon: FileText, badge: "PDF" },
-];
+const appList = DESKTOP_APP_ORDER.map((id) => ({
+  id,
+  name: APP_REGISTRY[id].shortName,
+  desc: APP_REGISTRY[id].description,
+  icon: APP_REGISTRY[id].icon,
+  badge: APP_REGISTRY[id].badge,
+}));
 
 export function StartMenu() {
   const { startMenuOpen, toggleStartMenu, openWindow } = useWindowManager();

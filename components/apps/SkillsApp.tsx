@@ -7,12 +7,11 @@ import { cn } from "@/lib/utils";
 
 const categoryIcons: Record<string, React.ElementType> = {
   Languages: Code,
+  "Machine Learning & Deep Learning": Cpu,
   "LLM & GenAI": Sparkles,
-  "ML/DL": Cpu,
-  "Backend & Full-Stack": Server,
-  "Data & Vector Stores": Database,
-  "Cloud & DevOps": Cloud,
-  "Tools & Frameworks": Wrench,
+  "Data & Backend": Database,
+  "MLOps, Cloud & DevOps": Cloud,
+  Domain: Wrench,
 };
 
 export function SkillsApp() {

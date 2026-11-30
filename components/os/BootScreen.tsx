@@ -14,8 +14,8 @@ const bootLogs = [
   "Loading Resume Module [content/resume.ts] ... [ OK ]",
   "Mounting Vector Search Engine & RAG Pipeline ... [ OK ]",
   "Connecting to Nagarro Production Experience Database ... [ OK ]",
-  "Initializing Aegis Pipeline Studio Visual Canvas ... [ OK ]",
-  "Loading Ollama & LoRA Fine-Tuned Models ... [ OK ]",
+  "Initializing AEGIS Multi-Tenant RAG & Glasswork ... [ OK ]",
+  "Loading vLLM & LoRA Fine-Tuned Models ... [ OK ]",
   "Starting AI Terminal Assistant Service ... [ OK ]",
   "Boot sequence completed successfully. Welcome to AtishayOS!",
 ];

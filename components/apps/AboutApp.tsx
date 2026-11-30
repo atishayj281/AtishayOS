@@ -35,7 +35,7 @@ export function AboutApp({ onOpenApp }: AboutAppProps) {
           <div className="flex items-center justify-center md:justify-start space-x-2">
             <h1 className="text-xl font-bold text-slate-100">{p.name}</h1>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-950 text-cyan-400 border border-cyan-800/60">
-              GenAI Engineer
+              AI Engineer
             </span>
           </div>
           <p className="text-sm font-mono text-cyan-400">{p.title}</p>
@@ -79,17 +79,17 @@ export function AboutApp({ onOpenApp }: AboutAppProps) {
             <span>RAG & Production LLMs</span>
           </div>
           <p className="text-slate-400 text-[11px] font-sans">
-            LoRA/QLoRA fine-tuning on 50k+ datasets, Ollama local deployments, and closed-loop QA pipelines.
+            LoRA/QLoRA fine-tuning on 140k+ FMEA data points, vLLM/Ollama local deployments, and LangSmith observability.
           </p>
         </div>
 
         <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/80 space-y-1.5">
           <div className="text-emerald-400 font-semibold flex items-center space-x-1.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>Agentic Workflows</span>
+            <span>Agentic & Multi-Tenant</span>
           </div>
           <p className="text-slate-400 text-[11px] font-sans">
-            AST-whitelist privacy-first data tools (Aegis Pipeline Studio), visual canvas execution, and document bots.
+            LangGraph multi-agent workflows, AST-whitelisted Glasswork pipelines, and AEGIS multi-tenant RAG with RLS & Auth0.
           </p>
         </div>
 
@@ -99,7 +99,7 @@ export function AboutApp({ onOpenApp }: AboutAppProps) {
             <span>Full-Stack & Cloud</span>
           </div>
           <p className="text-slate-400 text-[11px] font-sans">
-            FastAPI, React, Oracle Cloud, Vercel, Docker, vector stores (Qdrant, Pinecone), and Stripe.
+            FastAPI, React, Azure AI Search/Foundry, AWS, Oracle Cloud, Docker, Pinecone, PostgreSQL (RLS), and Stripe.
           </p>
         </div>
       </div>
